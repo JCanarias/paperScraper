@@ -62,8 +62,8 @@ def record_to_paper(record: dict) -> Paper | None:
     provider = (record.get("dataProvider") or [""])[0]
     if not any(free in rights for free in FREE_RIGHTS) or provider in OWN_SOURCE_PROVIDERS:
         return None
-    title = (record.get("title") or [""])[0].strip()
-    urls = [*(record.get("edmIsShownBy") or []), *(record.get("edmIsShownAt") or [])]
+    title = original_title(record)
+    urls =[*(record.get("edmIsShownBy") or []), *(record.get("edmIsShownAt") or [])]
     if not title or not urls:
         return None
     # The creators come as names and as links to Europeana's own record of each person.
@@ -76,3 +76,17 @@ def record_to_paper(record: dict) -> Paper | None:
         language=language_code((record.get("language") or [None])[0]), publisher=provider or None,
         source="Europeana", identifiers={"europeana": record.get("id", "").strip("/")},
     )
+
+
+def original_title(record: dict) -> str:
+    """The title as the library wrote it. Europeana adds its own English machine translation and often
+    lists it first ("To be master of the power of the mind..." for Kant's "Von der Macht des Gemüths...");
+    the titles by language say which is which ("def" is one whose language the library didn't give)."""
+    titles_by_language = record.get("dcTitleLangAware") or {}
+    record_languages = [str(language).lower() for language in record.get("language") or []]
+    for language in [*record_languages, "def", *titles_by_language]:
+        if language == "en" and "en" not in record_languages:
+            continue
+        if titles_by_language.get(language):
+            return titles_by_language[language][0].strip()
+    return (record.get("title") or [""])[0].strip()
