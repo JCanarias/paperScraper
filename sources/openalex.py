@@ -261,6 +261,17 @@ FRONT_MATTER_STARTS = (
     "normas para autores", "normas de publicacion", "table of contents", "front matter",
     "back matter", "instructions for authors", "issue information",
 )
+# Parts of a book or an issue that OpenAlex records as works of their own; their files are a few pages,
+# and Calibre refuses them anyway, because it already has a book with that title. Whole titles only:
+# "Introduction to the Critique of Judgment" is a work.
+GENERIC_PART_TITLES = (
+    "introduction", "introductions", "introduccion", "einleitung", "conclusion", "conclusions", "conclusiones",
+    "preface", "prefacio", "prologo", "foreword", "vorwort", "presentacion", "presentation", "epilogue",
+    "epilogo", "afterword", "glossary", "glosario", "chronology", "cronologia", "further reading",
+    "bibliography", "bibliografia", "references", "index", "indice analitico", "notes", "notas",
+    "acknowledgements", "acknowledgments", "reviews", "book reviews", "resenas", "comments", "reflections",
+    "introductory note", "letters to the editor", "editorial", "abbreviations", "abreviaturas",
+)
 
 
 class OpenAlexError(requests.HTTPError):
@@ -300,7 +311,8 @@ def answer_message(response: requests.Response) -> str:
 
 
 def is_front_matter(title: str | None) -> bool:
+    """Whether the "work" is a page of an issue (index, editorial board...) or a generic part of a book."""
     words = " ".join(title_words(title or ""))
-    return words in FRONT_MATTER_TITLES or any(
+    return words in FRONT_MATTER_TITLES or words in GENERIC_PART_TITLES or any(
         words == phrase or words.startswith(phrase + " ") for phrase in FRONT_MATTER_STARTS
     )
