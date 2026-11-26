@@ -20,6 +20,7 @@ from pathlib import Path
 from aiohttp import web
 
 import download_history
+from calibre_sync import waits_for_calibre
 from downloader import EXTENSIONS, file_extension, is_downloaded, save_file
 from languages import (LANGUAGE_NAMES, current_choice, languages_label, load_settings, paper_language_allowed,
                        save_settings, using_languages)
@@ -420,7 +421,8 @@ class Panel:
             paper = paper_of.get(path)
             files.append({"name": path.name, "path": relative(path), "size": human_size(path.stat().st_size),
                           "work": work_data(paper) if paper else None,
-                          "in_calibre": bool(paper and paper.in_calibre)})
+                          "in_calibre": bool(paper and paper.in_calibre),
+                          "refused_by_calibre": bool(paper and paper.refused_by_calibre)})
         return json_response({"path": relative(folder), "files": files})
 
     async def delete_files(self, request: web.Request) -> web.Response:
@@ -460,8 +462,9 @@ class Panel:
 
 
 def library_counts() -> dict[str, int]:
-    """The works still without a file, the doubtful ones, the followed authors and the files not in Calibre."""
-    counts = {"pending": 0, "reviews": 0, "followed": 0, "not_uploaded": 0}
+    """The works still without a file, the doubtful ones, the followed authors, the files not in Calibre
+    and the ones Calibre refused."""
+    counts = {"pending": 0, "reviews": 0, "followed": 0, "not_uploaded": 0, "refused_by_calibre": 0}
     for papers_file, content, papers in load_lists():
         counts["followed"] += bool(content.get("follow"))
         with using_languages(content.get("language_choice")):
@@ -474,7 +477,8 @@ def add_list_counts(counts: dict[str, int], papers: list[Paper], folder: Path) -
         if paper.in_calibre:
             continue
         downloaded = is_downloaded(paper, folder)
-        counts["not_uploaded"] += downloaded
+        counts["not_uploaded"] += waits_for_calibre(paper, folder)
+        counts["refused_by_calibre"] += downloaded and paper.refused_by_calibre
         if needs_review(paper, folder):
             counts["reviews"] += 1
         elif paper.wanted and not downloaded and paper_language_allowed(paper):

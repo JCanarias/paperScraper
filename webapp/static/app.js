@@ -257,6 +257,8 @@ async function renderTodo() {
       question: "¿Buscar otra vez el archivo de todas las obras pendientes? Puede tardar." },
     { label: "Subir a Calibre", hint: "Lo descargado que aún no está en la biblioteca", count: "not_uploaded", task: "upload",
       question: "¿Subir a Calibre lo descargado?" },
+    { label: "Rechazadas por Calibre", hint: "Ya tiene un libro con ese título; están en su carpeta", count: "refused_by_calibre",
+      page: "library" },
   ];
   view.innerHTML = `<h1>Pendiente</h1>${menu(items, data)}`;
   bindMenu(items);
@@ -889,7 +891,7 @@ async function renderFolder(path) {
     html += `<div class="card">${data.files.map(file => `<label class="check">
         <input type="checkbox" value="${esc(file.name)}">
         <span><span class="title">${file.work ? esc(file.work.title) : esc(file.name)}</span>
-        <span class="muted small block">${esc(file.size)}${file.in_calibre ? " · también en Calibre" : ""}${file.work ? "" : " · sin ficha"}</span>
+        <span class="muted small block">${esc(file.size)}${file.in_calibre ? " · también en Calibre" : ""}${file.refused_by_calibre ? " · Calibre no la acepta: ya tiene un libro con ese título" : ""}${file.work ? "" : " · sin ficha"}</span>
         <a class="small" href="file/${file.path.split("/").map(encodeURIComponent).join("/")}">Descargar</a></span></label>`).join("")}</div>
       <label class="check"><input type="checkbox" id="forget" checked><span class="small">Que no se vuelvan a descargar
         (ni al reintentar las pendientes ni en la revisión diaria)</span></label>

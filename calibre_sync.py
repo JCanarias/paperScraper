@@ -60,6 +60,7 @@ def send_file(paper: Paper, folder: Path) -> str:
     file_path = downloaded_file(paper, folder)
     book_id = connected_library.upload(file_path, paper)
     if book_id is None:
+        paper.refused_by_calibre = True
         return "duplicate"
     if not connected_library.book_has_format(book_id, file_path.suffix):
         return "kept"
@@ -84,11 +85,16 @@ def remove_files_in_calibre(papers: list[Paper], folder: Path) -> int:
     return removed
 
 
+def waits_for_calibre(paper: Paper, folder: Path) -> bool:
+    """Its file is here and Calibre neither has it nor refused it."""
+    return not paper.in_calibre and not paper.refused_by_calibre and is_downloaded(paper, folder)
+
+
 def upload_new_files(papers: list[Paper], folder: Path) -> None:
     """Send to Calibre the works of the list that have a file and that it doesn't have yet."""
     if connected_library is None:
         return
-    new = [paper for paper in papers if not paper.in_calibre and is_downloaded(paper, folder)]
+    new = [paper for paper in papers if waits_for_calibre(paper, folder)]
     if new:
         print(f"\nSubiendo a Calibre {len(new)} archivos nuevos...")
         upload_files(new, folder)
@@ -111,8 +117,8 @@ def upload_files(papers: list[Paper], folder: Path) -> None:
                 print("✓ (Calibre no muestra el archivo; se queda también aquí)")
                 task_progress.uploaded(paper.title, True)
             else:
-                print("ya estaba")
-                task_progress.uploaded(paper.title, True, "ya estaba en Calibre")
+                print("Calibre ya tiene un libro con ese título; se queda aquí y no se vuelve a enviar")
+                task_progress.uploaded(paper.title, True, "Calibre ya tiene un libro con ese título")
         except requests.HTTPError as error:
             if error.response is not None and error.response.status_code == 403:
                 print("\nEl usuario de Calibre no tiene permiso para añadir libros (es de solo lectura).")
@@ -140,7 +146,7 @@ def upload_downloaded() -> None:
         removed = remove_files_in_calibre(papers, folder)
         if removed:
             print(f"\n{folder}: borrados {removed} archivos que ya están en Calibre")
-        new = [paper for paper in papers if not paper.in_calibre and is_downloaded(paper, folder)]
+        new = [paper for paper in papers if waits_for_calibre(paper, folder)]
         if new:
             anything_new = True
             print(f"\n{folder}: {len(new)} archivos que no están en Calibre")
