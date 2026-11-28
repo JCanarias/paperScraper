@@ -23,6 +23,7 @@ from languages import keep_chosen_languages, paper_language_allowed, using_langu
 from models import MAX_TITLE_LENGTH_SHOWN, Author, Paper
 from pdf_finders.base import PdfFinder
 from pdf_finders.core import CoreFinder
+from pdf_finders.doi_page import DoiPageFinder
 from pdf_finders.semantic_scholar import SemanticScholarFinder
 from pdf_finders.sci_hub import SeleniumSciHubFinder
 from pdf_finders.unpaywall import UnpaywallFinder
@@ -54,6 +55,8 @@ PDF_FINDERS = [
     UnpaywallFinder(),
     SemanticScholarFinder(),
     CoreFinder(),
+    # The DOI's own page: what the services above don't count as open (university journals).
+    DoiPageFinder(),
     SeleniumSciHubFinder(),
 ]
 # Sci-Hub takes a few seconds per DOI and almost never gets a paper it didn't have before (1.766 DOIs

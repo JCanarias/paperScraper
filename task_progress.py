@@ -16,7 +16,7 @@ EVENTS_KEPT = 40
 # The finders' class names, as the panel shows them.
 FINDER_NAMES = {
     "UnpaywallFinder": "Unpaywall", "SemanticScholarFinder": "Semantic Scholar", "CoreFinder": "CORE",
-    "SeleniumSciHubFinder": "Sci-Hub",
+    "DoiPageFinder": "la página del DOI", "SeleniumSciHubFinder": "Sci-Hub",
 }
 
 _state: dict | None = None
