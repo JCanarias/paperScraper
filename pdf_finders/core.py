@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 import time
 import unicodedata
@@ -66,13 +67,23 @@ class CoreFinder(PdfFinder):
                 timeout=TIMEOUT_SECONDS,
             )
             if response.status_code == TOO_MANY_REQUESTS:
-                # CORE says how long to wait; without a key the limits are low.
-                time.sleep(int(response.headers.get("Retry-After", DEFAULT_WAIT_SECONDS)))
+                time.sleep(seconds_to_wait(response))
                 continue
             response.raise_for_status()
             return response.json()["results"]
 
         raise RuntimeError("CORE sigue rechazando las peticiones, inténtalo más tarde.")
+
+
+def seconds_to_wait(refusal: requests.Response) -> float:
+    """How long CORE asks to wait before the next request."""
+    # CORE does not send Retry-After but the moment it will answer again, e.g. 2026-11-30T21:50:55+0000.
+    allowed_at = refusal.headers.get("X-RateLimit-Retry-After")
+    if not allowed_at:
+        return DEFAULT_WAIT_SECONDS
+    seconds = (dt.datetime.strptime(allowed_at, "%Y-%m-%dT%H:%M:%S%z") - dt.datetime.now(dt.timezone.utc)).total_seconds()
+    # One more second because the moment has no fractions.
+    return max(seconds + 1, 1)
 
 
 def add_url(urls: list[str], url: str) -> None:
@@ -94,8 +105,9 @@ CORE_DOWNLOAD_LINK = re.compile(r"core\.ac\.uk/download/(?:pdf/)?(\d+)")
 # Without a key CORE answers few requests in a row: a calm pace.
 SECONDS_BETWEEN_RECORDS = 6
 HONEST_HEADERS = {"User-Agent": "paperScraper/1.0 (https://github.com/JCanarias/paperScraper)"}
-# Without a key CORE can ask to wait for a long time: past this, it is left for the rest of the run.
-LONGEST_WAIT_SECONDS = 60
+# CORE allows 10 requests a minute, so a refusal can ask for up to a minute. Past this wait, it is
+# left for the rest of the run.
+LONGEST_WAIT_SECONDS = 90
 _last_record = 0.0
 _given_up = False
 
@@ -120,7 +132,7 @@ def source_urls(output_id: str) -> list[str]:
         _last_record = time.monotonic()
         response = requests.get(f"{CORE_API_URL}/outputs/{output_id}", headers=headers, timeout=TIMEOUT_SECONDS)
         if response.status_code == TOO_MANY_REQUESTS:
-            wait = int(response.headers.get("Retry-After", DEFAULT_WAIT_SECONDS))
+            wait = seconds_to_wait(response)
             if wait > LONGEST_WAIT_SECONDS:
                 break
             time.sleep(wait)
